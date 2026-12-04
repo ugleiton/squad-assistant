@@ -12,6 +12,9 @@ Squad Assistant: an open source, self-hosted bot for squads on Slack and Matterm
 - **Daily assistants** send a reminder before each stand-up (per weekday schedule, time zone,
   facilitator rotation by day or week), via the bot or an incoming webhook.
 
+The admin UI and API require sign in. **Users** (accounts, roles admin and editor) are not the same
+as **members** (people the bot mentions).
+
 Many assistants of each kind can exist, each with its own settings stored in the database.
 
 ## Stack
@@ -34,8 +37,9 @@ interfaces  ──►  infrastructure  ──►  application  ──►  domain
 ```
 
 - **domain**: entities (plain dataclasses), enums, and pure business rules. Standard library only.
-- **application**: use cases (`ReviewTracker`, `DailyReminder`) and the **ports** they depend on
-  (`ChatProvider`, `GitLabGateway`, `Translator`, `ReviewRepository`, `DailyRepository`).
+- **application**: use cases (`ReviewTracker`, `DailyReminder`, `AccountService`) and the **ports** they depend on
+  (`ChatProvider`, `GitLabGateway`, `Translator`, `ReviewRepository`, `DailyRepository`,
+  `UserRepository`, `PasswordHasher`).
   Imports only `domain` and the standard library: no FastAPI, SQLModel or httpx.
 - **infrastructure**: adapters that implement the ports (SQLModel repositories, Slack/Mattermost/
   webhook clients, GitLab client, i18n catalogs, encryption, config, scheduler) and
@@ -55,6 +59,7 @@ backend/
     main.py                     composition root
     domain/
       entities.py               Member, ReviewAssistant, ReviewThread, DailyAssistant, ...
+      accounts.py               User, UserSession, password and access rules, AccountError
       enums.py                  ReviewState, RotationMode, DeliveryMode, ChatProviderType, defaults
       review_state.py           compute_state(): review status rules
       squads.py                 squad_mates(): who to mention (author by chat id or GitLab user)
@@ -65,6 +70,8 @@ backend/
       ports.py                  ChatProvider, GitLabGateway, Translator, repositories
       review/tracker.py         ReviewTracker: scan channel, refresh threads, GitLab events
       review/webhook_auth.py    webhook token generation, hashing and verification
+      accounts/service.py       AccountService: first admin, sign in, sessions, user management
+      accounts/throttle.py      LoginThrottle: limits password attempts (in memory)
       daily/reminder.py         DailyReminder: tick, render, send_test
     infrastructure/
       config.py                 Settings (env prefix SQUAD_)
@@ -74,9 +81,11 @@ backend/
       chat/                     slack.py, mattermost.py, webhook.py, factory.py
       gitlab/client.py          GitLab REST adapter (MR status, approvals, discussions)
       i18n.py, locales/*.json   bot message catalogs (en, pt_BR)
-      security.py               Fernet encryption of stored secrets
+      security.py               Fernet encryption of stored secrets, scrypt password hashing
       scheduler.py              one-minute jobs fanning out to due assistants
-    interfaces/api/             routers: connections, squads, review, daily, webhooks; schemas; deps
+    interfaces/api/             routers: auth, users, connections, squads, review, daily, webhooks;
+                                schemas; deps (session cookie, require_user, require_admin)
+    interfaces/cli.py           server-side commands (reset-password)
   tests/
     domain/                     pure rule tests
     application/                use case tests with in-memory fakes (tests/fakes.py)
@@ -84,10 +93,14 @@ backend/
     interfaces/                 API tests (TestClient)
     test_architecture.py        dependency rule
 frontend/
-  src/App.tsx                   tabs + language switcher
-  src/pages/                    Connections, Squads, ReviewAssistants, DailyAssistants
+  src/App.tsx                   session check, sidebar and hash routes
+  src/auth.tsx                  sign in and password screens
+  src/ui.tsx                    shared components: Page, List, Row, FormModal, Field, toasts
+  src/styles.css                Slack theme (aubergine sidebar, green primary buttons, Lato)
+  src/pages/                    ReviewAssistants, DailyAssistants, Squads, Members, Connections, Users
   src/locales/                  en.json, pt-BR.json
   src/api.ts                    fetch wrapper and types
+docs/plans/                     improvement plans, one file each; read the matching one before starting
 .github/workflows/              ci.yml (lint, tests, builds), docker-publish.yml (Docker Hub)
 ```
 
@@ -135,6 +148,16 @@ PostgreSQL, `npm run build` and `docker build`. Keep all of them green.
 - **Secrets** (bot tokens, GitLab tokens, incoming webhook URLs) are stored with
   `security.encrypt()` and never returned by the API; responses expose `has_token`-style flags.
   The GitLab webhook token is only stored as a SHA-256 hash and shown once on creation/regeneration.
+- **Access**: every route requires sign in. Routers included in `api` (`main.py`) get `require_user`;
+  add `require_admin` to anything that touches users or tokens. Hiding something in the UI is not
+  access control. `tests/interfaces/test_access.py` walks every route and fails if one is open; a new
+  public route must be added to `PUBLIC` there, with a reason.
+- **Account errors** are `AccountError(code)`; map the status in `interfaces/api/deps.py` and add
+  `errors.<code>` to both UI locale files.
+- **Error messages sent to the UI** must not contain request URLs: an incoming webhook URL is a secret.
+- **UI**: build pages with the components of `src/ui.tsx` and the CSS variables of `styles.css`. Create
+  and edit in a `FormModal`, confirm deletes with `ConfirmDelete`. Fonts are bundled, never loaded
+  from other sites. Do not use Slack's logo.
 - **Use cases are opened with `async with container.review_tracker(...)` /
   `container.daily_reminder(...)`** so HTTP clients are closed.
 - **Errors from Slack, Mattermost or GitLab** surface as HTTP 502 in the admin API. The GitLab
@@ -148,7 +171,7 @@ PostgreSQL, `npm run build` and `docker build`. Keep all of them green.
   wall-clock times interpreted in the assistant's `timezone`.
 - **Schema changes** go through Alembic. Change `infrastructure/persistence/models.py`, then from
   `backend/` run `alembic revision --autogenerate -m "..."` and review the file in
-  `infrastructure/persistence/migrations/versions/` (number revisions `0003`, `0004`, ...).
+  `infrastructure/persistence/migrations/versions/` (number revisions `0004`, `0005`, ...).
   Migrations run automatically on startup (`persistence/migrate.py`); databases created by
   v0.1 without Alembic are stamped as `0001` first. CI checks the migrations on PostgreSQL
   (`alembic check`), and `tests/infrastructure/test_migrations.py` checks them on SQLite.

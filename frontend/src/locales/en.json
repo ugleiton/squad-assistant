@@ -1,102 +1,93 @@
 {
   "nav": {
-    "review": "Review assistants",
-    "daily": "Daily assistants",
-    "squads": "Squads",
-    "connections": "Connections"
+    "review": "Reviews", "daily": "Dailies", "squads": "Squads", "members": "Members", "connections": "Connections", "users": "Users",
+    "section": { "assistants": "Assistants", "people": "People", "admin": "Administration" }
   },
   "common": {
-    "name": "Name",
-    "add": "Add",
-    "save": "Save",
-    "edit": "Edit",
-    "delete": "Delete",
-    "close": "Close",
-    "enabled": "Enabled",
-    "disabled": "disabled",
-    "bot_language": "Bot language",
-    "chat_connection": "Chat connection",
-    "channel_id": "Channel ID",
-    "cancel": "Cancel",
-    "enable": "Enable",
-    "disable": "Disable"
+    "name": "Name", "save": "Save", "saved": "Saved", "edit": "Edit", "delete": "Delete", "close": "Close", "cancel": "Cancel",
+    "retry": "Try again", "loading": "Loading…", "menu": "Menu", "language": "Language",
+    "enabled": "Enabled", "disabled": "Disabled", "enable": "Enable", "disable": "Disable", "assistant_enabled": "Assistant enabled", "bot_language": "Bot language",
+    "chat_connection": "Chat connection", "no_connection": "No connection yet. An administrator creates them in Connections.",
+    "channel": "Channel", "channel_id": "Channel ID", "channel_hint": "The ID, not the name. In Slack it is at the bottom of the channel details.",
+    "delete_title": "Delete {{name}}?", "delete_help": "This cannot be undone."
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again.", "network": "Could not reach the server.",
+    "server": "The server could not finish this action. Check the connection tokens and the application log.",
+    "validation": "Check the fields and try again.", "not_authenticated": "Your session ended. Sign in again.",
+    "password_change_required": "Choose a new password to continue.", "admin_required": "Only administrators can do this.",
+    "invalid_credentials": "Wrong username or password.", "too_many_attempts": "Too many attempts. Wait five minutes and try again.",
+    "wrong_password": "The current password is wrong.", "password_unchanged": "The new password must be different from the current one.",
+    "password_too_short": "The password is too short.", "password_too_long": "The password is too long.",
+    "password_is_username": "The password cannot be the username.", "password_mismatch": "The passwords do not match.",
+    "invalid_username": "Invalid username. Use 2 to 64 letters, numbers or . _ @ + -, starting with a letter or number.",
+    "username_taken": "This username is already in use.", "user_not_found": "User not found.",
+    "cannot_change_own_access": "You cannot disable yourself or change your own role.", "cannot_delete_self": "You cannot delete yourself."
+  },
+  "auth": {
+    "title": "Sign in to Squad Assistant", "help": "Use the account an administrator created for you.", "sign_in": "Sign in", "sign_out": "Sign out",
+    "password": "Password", "choose_title": "Choose your password", "choose_help": "Your password is temporary. Set one that only you know.",
+    "current_password": "Current password", "new_password": "New password", "confirm_password": "Repeat the new password",
+    "password_hint": "At least {{count}} characters.", "change_password": "Change password", "password_changed": "Password changed. Your other sessions were signed out."
+  },
+  "users": {
+    "help": "People who can sign in to this tool.", "new": "New user", "edit": "Edit user", "username": "Username", "username_hint": "An email also works.",
+    "role": "Role", "role_admin": "Administrator", "role_editor": "Editor",
+    "role_admin_help": "Full access, including users and connections.", "role_editor_help": "Manages assistants, squads and members.",
+    "own_access": "Another administrator must change your role.", "active": "Can sign in", "you": "(you)", "pending": "Temporary password",
+    "last_login": "Last sign in: {{date}}", "never": "Never signed in",
+    "temporary_password": "Temporary password", "temporary_hint": "Send it to the person, who will choose another one when signing in.",
+    "reset": "Reset password", "reset_title": "Reset the password of {{name}}", "reset_done": "Password reset. The user was signed out."
   },
   "connections": {
-    "chat": "Slack / Mattermost",
-    "provider": "Provider",
-    "server_url": "Server URL",
-    "bot_token": "Bot token",
-    "access_token": "Access token (read_api)",
-    "test": "Test",
-    "test_ok_chat": "Connected. Bot user: {{id}}",
-    "test_ok_gitlab": "Connected as {{user}}"
+    "help": "Tokens the bot uses to access the chat and GitLab. They are stored encrypted and never shown again.",
+    "chat": "Slack / Mattermost", "new_chat": "New chat", "new_gitlab": "New GitLab", "edit": "Edit connection",
+    "empty_chat": "No chat connected yet.", "empty_gitlab": "No GitLab connected yet.",
+    "provider": "Platform", "server_url": "Server URL", "bot_token": "Bot token", "access_token": "Access token (read_api)",
+    "keep_token": "Leave empty to keep the current token.", "token_saved": "Token saved", "no_token": "No token",
+    "test": "Test", "test_ok_chat": "Connected. Bot user: {{user}}", "test_ok_gitlab": "Connected as {{user}}"
   },
   "squads": {
-    "squads": "Squads",
-    "members": "Members",
-    "chat_user_id": "Chat user ID",
-    "chat_username": "Chat username"
+    "help": "Groups of members mentioned in the reviews.", "new": "New squad", "edit": "Edit squad", "empty": "No squads yet.",
+    "count_one": "{{count}} member", "count_other": "{{count}} members"
+  },
+  "members": {
+    "help": "People mentioned by the bot. They do not need access to this tool.", "new": "New member", "edit": "Edit member", "empty": "No members yet.",
+    "chat_user_id": "Chat user ID", "chat_user_id_hint": "In Slack: profile, More, Copy member ID.",
+    "chat_username": "Chat username", "chat_username_hint": "Used for mentions in Mattermost.",
+    "gitlab_username": "GitLab username", "gitlab_username_hint": "Without the @."
   },
   "review": {
-    "new": "New review assistant",
-    "projects": "GitLab projects (empty = any)",
-    "squads": "Squads",
-    "scan_interval": "Scan interval (min)",
-    "status_emojis": "Status emojis",
-    "features_title": "Actions",
-    "regenerate": "New token",
-    "scan_now": "Scan now",
-    "scan_result": "{{count}} new threads found",
-    "webhook_title": "GitLab webhook.",
-    "webhook_help": "In GitLab go to Settings → Webhooks, paste the URL and secret token, and enable Merge request, Comments and Pipeline events. The token is shown only once.",
-    "state": {
-      "awaiting_review": "Awaiting review",
-      "in_review": "In review",
-      "resolved": "Resolved / approved",
-      "merged": "Merged",
-      "closed": "Closed"
-    },
+    "help": "Track the GitLab merge requests posted in a channel.", "new": "New review assistant", "edit": "Edit review assistant", "empty": "No review assistants yet.",
+    "gitlab_connection": "GitLab connection", "projects": "GitLab projects", "projects_hint": "Separate with commas. Empty means any project.", "any_project": "Any project",
+    "squads_hint": "The author's squad is mentioned in the thread.", "scan_interval": "Scan interval (minutes)", "scan_lookback": "Look back (hours)",
+    "every_one": "Every minute", "every_other": "Every {{count}} minutes",
+    "status_emojis": "Status emojis", "emojis_hint": "Emoji names, without colons.", "features_title": "Actions",
+    "regenerate": "New token", "regenerate_title": "New webhook token for {{name}}?", "regenerate_help": "The current token stops working right away. Update it in GitLab afterwards.",
+    "scan_now": "Scan now", "scan_result_one": "{{count}} new thread found", "scan_result_other": "{{count}} new threads found",
+    "threads": "Threads", "threads_title": "Threads of {{name}}", "threads_empty": "No merge requests found yet.", "updated": "Updated: {{date}}", "open_mr": "Open MR",
+    "webhook_title": "GitLab webhook",
+    "webhook_help": "In GitLab go to Settings → Webhooks, paste the URL and secret token, and enable Merge request, Comments and Pipeline events.",
+    "webhook_once": "Copy it now: the token is shown only once.",
+    "state": { "awaiting_review": "Awaiting review", "in_review": "In review", "resolved": "Resolved / approved", "merged": "Merged", "closed": "Closed" },
     "features": {
-      "mark_status": "Mark thread status with emojis",
-      "mention_squad": "Mention the author's squad",
-      "pipeline_messages": "Post pipeline status",
-      "merge_messages": "Post merge message",
+      "mark_status": "Mark thread status with emojis", "mention_squad": "Mention the author's squad",
+      "pipeline_messages": "Post pipeline status", "merge_messages": "Post merge message",
       "mark_resolved": "Mark resolved when approved or discussions resolved"
-    },
-    "threads": "Threads",
-    "no_threads": "No threads found yet. Run a scan.",
-    "status": "Status",
-    "updated": "Updated"
+    }
   },
   "daily": {
-    "new": "New daily assistant",
-    "timezone": "Time zone",
-    "schedule": "Schedule",
-    "participants": "Participants",
-    "rotation": "Facilitator rotation",
-    "rotation_none": "No rotation",
-    "rotation_daily": "Every day",
-    "rotation_weekly": "Every week",
-    "lead_time": "Alert before (min)",
-    "meeting_url": "Meeting link",
-    "delivery": "Delivery",
-    "delivery_bot": "Bot",
-    "delivery_webhook": "Incoming webhook",
-    "webhook_url": "Webhook URL",
-    "facilitator": "Facilitator",
-    "send_test": "Send test",
+    "help": "Remind the squad before each daily and rotate the facilitator.", "new": "New daily assistant", "edit": "Edit daily assistant", "empty": "No daily assistants yet.",
+    "timezone": "Time zone", "schedule": "Schedule", "no_schedule": "No schedule", "time_of": "Time on {{day}}",
+    "participants": "Participants", "participants_hint": "The facilitator follows the order of the list. Absent people are skipped.",
+    "order": "Rotation order", "absent": "Absent", "move_up": "Move {{name}} up", "move_down": "Move {{name}} down",
+    "rotation": "Facilitator rotation", "rotation_none": "No rotation", "rotation_daily": "Every day", "rotation_weekly": "Every week",
+    "lead_time": "Alert before (minutes)", "meeting_url": "Meeting link", "delivery": "Delivery", "delivery_by": "Send with",
+    "delivery_bot": "Bot", "delivery_webhook": "Incoming webhook", "webhook_url": "Webhook URL", "keep_webhook": "Leave empty to keep the current URL.",
     "webhook_platform": "Webhook platform",
-    "absent": "Absent (skip in rotation)",
-    "order_help": "Rotation order: the facilitator follows this list.",
-    "test_sent": "Test sent: {{text}}"
+    "template": "Custom message (optional)", "template_hint": "Available: {minutes} {time} {facilitator} {meeting_url}",
+    "facilitator": "Facilitator", "send_test": "Send test", "test_title": "Send a test of {{name}}?",
+    "test_help": "The message is posted now in the configured channel and may mention the first participant. The rotation does not change.", "test_sent": "Test sent"
   },
-  "weekday": {
-    "0": "Mon",
-    "1": "Tue",
-    "2": "Wed",
-    "3": "Thu",
-    "4": "Fri",
-    "5": "Sat",
-    "6": "Sun"
-  }
+  "weekday": { "0": "Mon", "1": "Tue", "2": "Wed", "3": "Thu", "4": "Fri", "5": "Sat", "6": "Sun" }
 }

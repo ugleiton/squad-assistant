@@ -3,8 +3,9 @@
 from dataclasses import asdict
 from datetime import datetime
 
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, func, select
 
+from ...domain import accounts as acc
 from ...domain import entities as d
 from . import mappers
 from . import models as m
@@ -139,4 +140,62 @@ class SqlDailyRepository:
                 facilitator_id=facilitator_id,
             )
         )
+        self.s.commit()
+
+
+class SqlUserRepository:
+    def __init__(self, session: Session):
+        self.s = session
+
+    def count(self) -> int:
+        return self.s.exec(select(func.count()).select_from(m.UserAccount)).one()
+
+    def list_users(self) -> list[acc.User]:
+        rows = self.s.exec(select(m.UserAccount).order_by(m.UserAccount.name)).all()
+        return [mappers.user(r) for r in rows]
+
+    def get(self, user_id: int) -> acc.User | None:
+        row = self.s.get(m.UserAccount, user_id)
+        return mappers.user(row) if row else None
+
+    def find_by_username(self, username: str) -> acc.User | None:
+        row = self.s.exec(select(m.UserAccount).where(m.UserAccount.username == username)).first()
+        return mappers.user(row) if row else None
+
+    def save(self, user: acc.User) -> acc.User:
+        row = self.s.get(m.UserAccount, user.id) if user.id else None
+        data = asdict(user)
+        if row is None:
+            row = m.UserAccount(**data)
+        else:
+            for k, v in data.items():
+                setattr(row, k, v)
+        self.s.add(row)
+        self.s.commit()
+        self.s.refresh(row)
+        return mappers.user(row)
+
+    def delete(self, user_id: int) -> None:
+        self.s.exec(delete(m.UserSession).where(m.UserSession.user_id == user_id))
+        self.s.exec(delete(m.UserAccount).where(m.UserAccount.id == user_id))
+        self.s.commit()
+
+    def add_session(self, session: acc.UserSession) -> None:
+        self.s.add(m.UserSession(**asdict(session)))
+        self.s.commit()
+
+    def find_session(self, token_hash: str) -> acc.UserSession | None:
+        row = self.s.get(m.UserSession, token_hash)
+        return mappers.user_session(row) if row else None
+
+    def delete_session(self, token_hash: str) -> None:
+        self.s.exec(delete(m.UserSession).where(m.UserSession.token_hash == token_hash))
+        self.s.commit()
+
+    def delete_user_sessions(self, user_id: int) -> None:
+        self.s.exec(delete(m.UserSession).where(m.UserSession.user_id == user_id))
+        self.s.commit()
+
+    def delete_expired_sessions(self, now: datetime) -> None:
+        self.s.exec(delete(m.UserSession).where(m.UserSession.expires_at <= now))
         self.s.commit()

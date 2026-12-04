@@ -1,98 +1,91 @@
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api, ChatConnection, GitLabConnection } from "../api";
-import { Notice, Status } from "../Notice";
+import { AddButton, Avatar, Badge, ConfirmDelete, Field, FormModal, List, Page, Row, useErrorText, useToast } from "../ui";
 import { useList } from "../useList";
+
+type Form = {
+  kind: "chat" | "gitlab"; id?: number; name: string; provider: ChatConnection["provider"];
+  base_url: string; bot_user_id: string | null; token: string;
+};
+const PATH = { chat: "/chat-connections", gitlab: "/gitlab-connections" };
+const PROVIDERS = { slack: "Slack", mattermost: "Mattermost" };
 
 export default function Connections() {
   const { t } = useTranslation();
-  const chats = useList<ChatConnection>("/chat-connections");
-  const gitlabs = useList<GitLabConnection>("/gitlab-connections");
-  const [chat, setChat] = useState({ name: "", provider: "slack", base_url: "", bot_token: "" });
-  const [gl, setGl] = useState({ name: "", base_url: "https://gitlab.com", access_token: "" });
-  const [status, setStatus] = useState<Status>(null);
-  const testChat = async (id: number) => {
-    try {
-      const r = await api.post<{ bot_user_id: string }>(`/chat-connections/${id}/test`);
-      setStatus({ kind: "ok", text: t("connections.test_ok_chat", { id: r.bot_user_id }) });
-      chats.reload();
-    } catch (e) { setStatus({ kind: "error", text: String(e) }); }
-  };
-  const testGl = async (id: number) => {
-    try {
-      const r = await api.post<{ username: string }>(`/gitlab-connections/${id}/test`);
-      setStatus({ kind: "ok", text: t("connections.test_ok_gitlab", { user: r.username }) });
-    } catch (e) { setStatus({ kind: "error", text: String(e) }); }
-  };
+  const toast = useToast();
+  const errorText = useErrorText();
+  const chats = useList<ChatConnection>(PATH.chat);
+  const gitlabs = useList<GitLabConnection>(PATH.gitlab);
+  const [form, setForm] = useState<Form | null>(null);
+  const [deleting, setDeleting] = useState<{ kind: Form["kind"]; id: number; name: string } | null>(null);
+  const reload = (kind: Form["kind"]) => (kind === "chat" ? chats : gitlabs).reload();
 
-  const addChat = async (e: FormEvent) => {
-    e.preventDefault();
-    await api.post("/chat-connections", { ...chat, base_url: chat.base_url || null });
-    setChat({ ...chat, name: "", bot_token: "" });
-    chats.reload();
+  const open = (kind: Form["kind"], c?: Partial<ChatConnection>) => setForm({
+    kind, id: c?.id, name: c?.name ?? "", provider: c?.provider ?? "slack",
+    base_url: c?.base_url ?? (kind === "gitlab" ? "https://gitlab.com" : ""), bot_user_id: c?.bot_user_id ?? null, token: "",
+  });
+  const test = async (kind: Form["kind"], id: number) => {
+    try {
+      const r = await api.post<{ bot_user_id?: string; username?: string }>(`${PATH[kind]}/${id}/test`);
+      toast({ text: t(`connections.test_ok_${kind}`, { user: r.bot_user_id ?? r.username }) });
+      reload(kind);
+    } catch (e) { toast({ text: errorText(e), error: true }); }
   };
-  const addGl = async (e: FormEvent) => {
-    e.preventDefault();
-    await api.post("/gitlab-connections", gl);
-    setGl({ ...gl, name: "", access_token: "" });
-    gitlabs.reload();
+  // A new token may belong to another bot, so its user id is discovered again by the server.
+  const save = async (f: Form) => {
+    const body = f.kind === "gitlab"
+      ? { name: f.name, base_url: f.base_url, access_token: f.token || null }
+      : { name: f.name, provider: f.provider, base_url: (f.provider === "mattermost" && f.base_url) || null, bot_user_id: f.token ? null : f.bot_user_id, bot_token: f.token || null };
+    if (f.id) await api.put(`${PATH[f.kind]}/${f.id}`, body);
+    else await api.post(PATH[f.kind], body);
+    toast({ text: t("common.saved") });
+    reload(f.kind);
   };
+  const row = (kind: Form["kind"], type: string, c: ChatConnection | GitLabConnection) => (
+    <Row icon={<Avatar name={type} />} title={c.name}
+      badges={c.has_token ? <Badge tone="green">{t("connections.token_saved")}</Badge> : <Badge tone="yellow">{t("connections.no_token")}</Badge>}
+      details={<><span>{type}</span>{c.base_url && <span>{c.base_url}</span>}</>}
+      actions={<>
+        <button className="btn" onClick={() => test(kind, c.id)}>{t("connections.test")}</button>
+        <button className="btn" onClick={() => open(kind, c)}>{t("common.edit")}</button>
+        <button className="btn danger-text" onClick={() => setDeleting({ kind, id: c.id, name: c.name })}>{t("common.delete")}</button>
+      </>} />
+  );
 
   return (
-    <>
-      <Notice status={status} onClose={() => setStatus(null)} />
-      <section className="card">
-        <h2>{t("connections.chat")}</h2>
-        <table>
-          <tbody>
-            {chats.items.map((c) => (
-              <tr key={c.id}>
-                <td>{c.name}</td><td>{c.provider}</td><td>{c.base_url}</td>
-                <td>{c.has_token ? "🔑" : "—"}</td>
-                <td>
-                  <button className="link" onClick={() => testChat(c.id)}>{t("connections.test")}</button>
-                  <button className="link" onClick={() => api.del(`/chat-connections/${c.id}`).then(chats.reload)}>{t("common.delete")}</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <form className="row" onSubmit={addChat}>
-          <label>{t("common.name")}<input required value={chat.name} onChange={(e) => setChat({ ...chat, name: e.target.value })} /></label>
-          <label>{t("connections.provider")}
-            <select value={chat.provider} onChange={(e) => setChat({ ...chat, provider: e.target.value })}>
-              <option value="slack">Slack</option><option value="mattermost">Mattermost</option>
-            </select>
-          </label>
-          {chat.provider === "mattermost" && (
-            <label>{t("connections.server_url")}<input required value={chat.base_url} onChange={(e) => setChat({ ...chat, base_url: e.target.value })} /></label>
+    <Page title={t("nav.connections")} help={t("connections.help")}>
+      <div className="section-title"><h2>{t("connections.chat")}</h2><AddButton label={t("connections.new_chat")} onClick={() => open("chat")} /></div>
+      <List list={chats} empty={t("connections.empty_chat")}>{(c) => row("chat", PROVIDERS[c.provider], c)}</List>
+      <div className="section-title"><h2>GitLab</h2><AddButton label={t("connections.new_gitlab")} onClick={() => open("gitlab")} /></div>
+      <List list={gitlabs} empty={t("connections.empty_gitlab")}>{(c) => row("gitlab", "GitLab", c)}</List>
+
+      {form && (
+        <FormModal title={form.id ? t("connections.edit") : t(`connections.new_${form.kind}`)} onClose={() => setForm(null)} onSubmit={() => save(form)}>
+          <Field label={t("common.name")}>
+            <input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </Field>
+          {form.kind === "chat" && (
+            <Field label={t("connections.provider")}>
+              <select value={form.provider} onChange={(e) => setForm({ ...form, provider: e.target.value as Form["provider"] })}>
+                {Object.entries(PROVIDERS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+              </select>
+            </Field>
           )}
-          <label>{t("connections.bot_token")}<input type="password" required value={chat.bot_token} onChange={(e) => setChat({ ...chat, bot_token: e.target.value })} /></label>
-          <button className="primary">{t("common.add")}</button>
-        </form>
-      </section>
-      <section className="card">
-        <h2>GitLab</h2>
-        <table>
-          <tbody>
-            {gitlabs.items.map((c) => (
-              <tr key={c.id}>
-                <td>{c.name}</td><td>{c.base_url}</td><td>{c.has_token ? "🔑" : "—"}</td>
-                <td>
-                  <button className="link" onClick={() => testGl(c.id)}>{t("connections.test")}</button>
-                  <button className="link" onClick={() => api.del(`/gitlab-connections/${c.id}`).then(gitlabs.reload)}>{t("common.delete")}</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <form className="row" onSubmit={addGl}>
-          <label>{t("common.name")}<input required value={gl.name} onChange={(e) => setGl({ ...gl, name: e.target.value })} /></label>
-          <label>URL<input required value={gl.base_url} onChange={(e) => setGl({ ...gl, base_url: e.target.value })} /></label>
-          <label>{t("connections.access_token")}<input type="password" required value={gl.access_token} onChange={(e) => setGl({ ...gl, access_token: e.target.value })} /></label>
-          <button className="primary">{t("common.add")}</button>
-        </form>
-      </section>
-    </>
+          {(form.kind === "gitlab" || form.provider === "mattermost") && (
+            <Field label={t("connections.server_url")}>
+              <input required type="url" value={form.base_url} onChange={(e) => setForm({ ...form, base_url: e.target.value })} />
+            </Field>
+          )}
+          <Field label={t(form.kind === "chat" ? "connections.bot_token" : "connections.access_token")} hint={form.id ? t("connections.keep_token") : undefined}>
+            <input type="password" autoComplete="new-password" required={!form.id} value={form.token} onChange={(e) => setForm({ ...form, token: e.target.value })} />
+          </Field>
+        </FormModal>
+      )}
+      {deleting && (
+        <ConfirmDelete name={deleting.name} onClose={() => setDeleting(null)}
+          onConfirm={() => api.del(`${PATH[deleting.kind]}/${deleting.id}`).then(() => reload(deleting.kind))} />
+      )}
+    </Page>
   );
 }

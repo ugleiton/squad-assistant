@@ -129,3 +129,53 @@ class InMemoryDailyRepository:
 
     def add_run(self, assistant_id, scheduled_for, facilitator_id):
         self.runs.append((scheduled_for, facilitator_id))
+
+
+class FakeHasher:
+    def hash(self, password):
+        return f"hashed:{password}"
+
+    def verify(self, password, password_hash):
+        return password_hash == f"hashed:{password}"
+
+
+class FakeUserRepository:
+    def __init__(self):
+        self.users = {}
+        self.sessions = {}
+
+    def count(self):
+        return len(self.users)
+
+    def list_users(self):
+        return list(self.users.values())
+
+    def get(self, user_id):
+        return self.users.get(user_id)
+
+    def find_by_username(self, username):
+        return next((u for u in self.users.values() if u.username == username), None)
+
+    def save(self, user):
+        user.id = user.id or len(self.users) + 1
+        self.users[user.id] = user
+        return user
+
+    def delete(self, user_id):
+        self.delete_user_sessions(user_id)
+        self.users.pop(user_id, None)
+
+    def add_session(self, session):
+        self.sessions[session.token_hash] = session
+
+    def find_session(self, token_hash):
+        return self.sessions.get(token_hash)
+
+    def delete_session(self, token_hash):
+        self.sessions.pop(token_hash, None)
+
+    def delete_user_sessions(self, user_id):
+        self.sessions = {k: v for k, v in self.sessions.items() if v.user_id != user_id}
+
+    def delete_expired_sessions(self, now):
+        self.sessions = {k: v for k, v in self.sessions.items() if not v.is_expired(now)}

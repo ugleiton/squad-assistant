@@ -11,18 +11,26 @@ from contextlib import asynccontextmanager
 
 from sqlmodel import Session
 
+from ..application.accounts.service import AccountService
 from ..application.daily.reminder import DailyReminder
 from ..application.ports import ChatProvider
 from ..application.review.tracker import ReviewTracker
 from ..domain.entities import DailyAssistant, ReviewAssistant
 from ..domain.enums import DeliveryMode
 from .chat import provider_for_connection, webhook_provider
+from .config import get_settings
 from .gitlab.client import GitLabClient
 from .i18n import t
 from .persistence import models as m
 from .persistence.mappers import daily_assistant, review_assistant
-from .persistence.repositories import SqlDailyRepository, SqlReviewRepository
-from .security import decrypt
+from .persistence.repositories import SqlDailyRepository, SqlReviewRepository, SqlUserRepository
+from .security import ScryptPasswordHasher, decrypt
+
+
+def account_service(session: Session) -> AccountService:
+    return AccountService(
+        SqlUserRepository(session), ScryptPasswordHasher(), get_settings().session_hours
+    )
 
 
 @asynccontextmanager

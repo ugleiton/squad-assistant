@@ -15,7 +15,26 @@ from ...domain.enums import (
     DeliveryMode,
     ReviewState,
     RotationMode,
+    UserRole,
 )
+
+
+class UserAccount(SQLModel, table=True):  # "user" is a reserved word in PostgreSQL
+    id: int | None = Field(default=None, primary_key=True)
+    name: str
+    username: str = Field(unique=True, index=True)  # stored in lower case
+    password_hash: str
+    role: UserRole = UserRole.editor
+    active: bool = True
+    must_change_password: bool = False
+    created_at: datetime = Field(default_factory=utcnow)
+    last_login_at: datetime | None = None
+
+
+class UserSession(SQLModel, table=True):
+    token_hash: str = Field(primary_key=True)  # SHA-256 of the session cookie
+    user_id: int = Field(foreign_key="useraccount.id", index=True)
+    expires_at: datetime = Field(index=True)
 
 
 class ChatConnection(SQLModel, table=True):

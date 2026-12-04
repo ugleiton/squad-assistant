@@ -1,65 +1,47 @@
 from urllib.parse import urlparse
 
 import httpx
-import pytest
 import respx
-from fastapi.testclient import TestClient
-from sqlmodel import Session
-
-from app.infrastructure.persistence.db import get_session
-from app.main import app
-
-
-@pytest.fixture
-def client(engine):
-    def _s():
-        with Session(engine) as s:
-            yield s
-
-    app.dependency_overrides[get_session] = _s
-    with TestClient(app) as c:
-        yield c
-    app.dependency_overrides.clear()
 
 
 @respx.mock
-def test_connection_tests_store_bot_id_and_report_gitlab_user(client):
+def test_connection_tests_store_bot_id_and_report_gitlab_user(admin):
     respx.get("https://slack.com/api/auth.test").mock(
         return_value=httpx.Response(200, json={"ok": True, "user_id": "UBOT"})
     )
     respx.get("https://gl.example.com/api/v4/user").mock(
         return_value=httpx.Response(200, json={"username": "squad-bot"})
     )
-    chat = client.post(
+    chat = admin.post(
         "/api/chat-connections", json={"name": "S", "provider": "slack", "bot_token": "x"}
     ).json()
-    r = client.post(f"/api/chat-connections/{chat['id']}/test")
+    r = admin.post(f"/api/chat-connections/{chat['id']}/test")
     assert r.json() == {"ok": True, "bot_user_id": "UBOT"}
-    assert client.get("/api/chat-connections").json()[0]["bot_user_id"] == "UBOT"
+    assert admin.get("/api/chat-connections").json()[0]["bot_user_id"] == "UBOT"
 
-    gl = client.post(
+    gl = admin.post(
         "/api/gitlab-connections",
         json={"name": "G", "base_url": "https://gl.example.com", "access_token": "t"},
     ).json()
-    assert client.post(f"/api/gitlab-connections/{gl['id']}/test").json()["username"] == "squad-bot"
+    assert admin.post(f"/api/gitlab-connections/{gl['id']}/test").json()["username"] == "squad-bot"
 
 
 @respx.mock
-def test_upstream_errors_become_502(client):
+def test_upstream_errors_become_502(admin):
     respx.get("https://slack.com/api/auth.test").mock(
         return_value=httpx.Response(200, json={"ok": False, "error": "invalid_auth"})
     )
-    chat = client.post(
+    chat = admin.post(
         "/api/chat-connections", json={"name": "S", "provider": "slack", "bot_token": "bad"}
     ).json()
-    r = client.post(f"/api/chat-connections/{chat['id']}/test")
+    r = admin.post(f"/api/chat-connections/{chat['id']}/test")
     assert r.status_code == 502 and "invalid_auth" in r.json()["detail"]
 
 
 @respx.mock
-def test_daily_send_test_through_mattermost_webhook(client):
+def test_daily_send_test_through_mattermost_webhook(admin):
     hook = respx.post("https://mm.example.com/hooks/abc").mock(return_value=httpx.Response(200))
-    ana = client.post("/api/members", json={"name": "Ana", "chat_username": "ana"}).json()
+    ana = admin.post("/api/members", json={"name": "Ana", "chat_username": "ana"}).json()
     body = {
         "name": "Daily",
         "delivery": "webhook",
@@ -69,18 +51,32 @@ def test_daily_send_test_through_mattermost_webhook(client):
         "schedules": [{"weekday": 0, "time": "09:30"}],
         "participants": [{"member_id": ana["id"]}],
     }
-    d = client.post("/api/daily-assistants", json=body).json()
+    d = admin.post("/api/daily-assistants", json=body).json()
     assert d["webhook_platform"] == "mattermost"
-    text = client.post(f"/api/daily-assistants/{d['id']}/send-test").json()["text"]
+    text = admin.post(f"/api/daily-assistants/{d['id']}/send-test").json()["text"]
     assert "@ana" in text and "Daily em" in text
     assert hook.called
 
     no_url = {**body, "webhook_url": None}
-    assert client.post("/api/daily-assistants", json=no_url).status_code == 422
+    assert admin.post("/api/daily-assistants", json=no_url).status_code == 422
 
 
-def test_review_webhook_answers_200_even_if_chat_fails(client):
-    chat = client.post(
+@respx.mock
+def test_upstream_errors_do_not_reveal_the_webhook_url(admin):
+    respx.post("https://hooks.example.com/secret-path").mock(return_value=httpx.Response(404))
+    body = {
+        "name": "Daily",
+        "delivery": "webhook",
+        "webhook_url": "https://hooks.example.com/secret-path",
+    }
+    d = admin.post("/api/daily-assistants", json=body).json()
+    r = admin.post(f"/api/daily-assistants/{d['id']}/send-test")
+    assert r.status_code == 502 and "hooks.example.com answered 404" in r.json()["detail"]
+    assert "secret-path" not in r.text
+
+
+def test_review_webhook_answers_200_even_if_chat_fails(admin):
+    chat = admin.post(
         "/api/chat-connections",
         json={
             "name": "MM",
@@ -89,8 +85,8 @@ def test_review_webhook_answers_200_even_if_chat_fails(client):
             "bot_token": "x",
         },
     ).json()
-    gl = client.post("/api/gitlab-connections", json={"name": "G", "access_token": "t"}).json()
-    creds = client.post(
+    gl = admin.post("/api/gitlab-connections", json={"name": "G", "access_token": "t"}).json()
+    creds = admin.post(
         "/api/review-assistants",
         json={
             "name": "R",
@@ -105,7 +101,7 @@ def test_review_webhook_answers_200_even_if_chat_fails(client):
         "project": {"path_with_namespace": "g/app"},
         "object_attributes": {"iid": 1, "action": "open"},
     }
-    r = client.post(
+    r = admin.post(
         urlparse(creds["webhook_url"]).path,
         json=event,
         headers={"X-Gitlab-Token": creds["webhook_token"]},

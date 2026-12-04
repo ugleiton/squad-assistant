@@ -1,102 +1,93 @@
 {
   "nav": {
-    "review": "Review assistants",
-    "daily": "Daily assistants",
-    "squads": "Squads",
-    "connections": "Conexões"
+    "review": "Reviews", "daily": "Dailies", "squads": "Squads", "members": "Membros", "connections": "Conexões", "users": "Usuários",
+    "section": { "assistants": "Assistentes", "people": "Pessoas", "admin": "Administração" }
   },
   "common": {
-    "name": "Nome",
-    "add": "Adicionar",
-    "save": "Salvar",
-    "edit": "Editar",
-    "delete": "Excluir",
-    "close": "Fechar",
-    "enabled": "Ativo",
-    "disabled": "desativado",
-    "bot_language": "Idioma do bot",
-    "chat_connection": "Conexão de chat",
-    "channel_id": "ID do canal",
-    "cancel": "Cancelar",
-    "enable": "Ativar",
-    "disable": "Desativar"
+    "name": "Nome", "save": "Salvar", "saved": "Salvo", "edit": "Editar", "delete": "Excluir", "close": "Fechar", "cancel": "Cancelar",
+    "retry": "Tentar de novo", "loading": "Carregando…", "menu": "Menu", "language": "Idioma",
+    "enabled": "Ativo", "disabled": "Desativado", "enable": "Ativar", "disable": "Desativar", "assistant_enabled": "Assistente ativo", "bot_language": "Idioma do bot",
+    "chat_connection": "Conexão de chat", "no_connection": "Ainda não há conexão. Um administrador cria em Conexões.",
+    "channel": "Canal", "channel_id": "ID do canal", "channel_hint": "O ID, não o nome. No Slack, fica no fim dos detalhes do canal.",
+    "delete_title": "Excluir {{name}}?", "delete_help": "Esta ação não pode ser desfeita."
+  },
+  "errors": {
+    "generic": "Algo deu errado. Tente de novo.", "network": "Não foi possível acessar o servidor.",
+    "server": "O servidor não conseguiu concluir a ação. Confira os tokens das conexões e o log da aplicação.",
+    "validation": "Confira os campos e tente de novo.", "not_authenticated": "Sua sessão terminou. Entre de novo.",
+    "password_change_required": "Escolha uma nova senha para continuar.", "admin_required": "Só administradores podem fazer isso.",
+    "invalid_credentials": "Usuário ou senha incorretos.", "too_many_attempts": "Muitas tentativas. Espere cinco minutos e tente de novo.",
+    "wrong_password": "A senha atual está incorreta.", "password_unchanged": "A nova senha precisa ser diferente da atual.",
+    "password_too_short": "A senha é curta demais.", "password_too_long": "A senha é longa demais.",
+    "password_is_username": "A senha não pode ser o nome de usuário.", "password_mismatch": "As senhas não são iguais.",
+    "invalid_username": "Usuário inválido. Use de 2 a 64 letras, números ou . _ @ + -, começando com letra ou número.",
+    "username_taken": "Este usuário já existe.", "user_not_found": "Usuário não encontrado.",
+    "cannot_change_own_access": "Você não pode se desativar nem mudar o próprio perfil.", "cannot_delete_self": "Você não pode excluir a si mesmo."
+  },
+  "auth": {
+    "title": "Entrar no Squad Assistant", "help": "Use a conta que um administrador criou para você.", "sign_in": "Entrar", "sign_out": "Sair",
+    "password": "Senha", "choose_title": "Escolha sua senha", "choose_help": "Sua senha é temporária. Defina uma que só você conheça.",
+    "current_password": "Senha atual", "new_password": "Nova senha", "confirm_password": "Repita a nova senha",
+    "password_hint": "Pelo menos {{count}} caracteres.", "change_password": "Trocar senha", "password_changed": "Senha trocada. Suas outras sessões foram encerradas."
+  },
+  "users": {
+    "help": "Quem pode entrar nesta ferramenta.", "new": "Novo usuário", "edit": "Editar usuário", "username": "Usuário", "username_hint": "Também pode ser um e-mail.",
+    "role": "Perfil", "role_admin": "Administrador", "role_editor": "Editor",
+    "role_admin_help": "Acesso total, incluindo usuários e conexões.", "role_editor_help": "Gerencia assistentes, squads e membros.",
+    "own_access": "Outro administrador precisa mudar o seu perfil.", "active": "Pode entrar", "you": "(você)", "pending": "Senha temporária",
+    "last_login": "Último acesso: {{date}}", "never": "Nunca entrou",
+    "temporary_password": "Senha temporária", "temporary_hint": "Envie à pessoa, que vai escolher outra ao entrar.",
+    "reset": "Redefinir senha", "reset_title": "Redefinir a senha de {{name}}", "reset_done": "Senha redefinida. As sessões do usuário foram encerradas."
   },
   "connections": {
-    "chat": "Slack / Mattermost",
-    "provider": "Plataforma",
-    "server_url": "URL do servidor",
-    "bot_token": "Token do bot",
-    "access_token": "Token de acesso (read_api)",
-    "test": "Testar",
-    "test_ok_chat": "Conectado. Usuário do bot: {{id}}",
-    "test_ok_gitlab": "Conectado como {{user}}"
+    "help": "Tokens que o bot usa para acessar o chat e o GitLab. São gravados criptografados e não aparecem de novo.",
+    "chat": "Slack / Mattermost", "new_chat": "Novo chat", "new_gitlab": "Novo GitLab", "edit": "Editar conexão",
+    "empty_chat": "Nenhum chat conectado.", "empty_gitlab": "Nenhum GitLab conectado.",
+    "provider": "Plataforma", "server_url": "URL do servidor", "bot_token": "Token do bot", "access_token": "Token de acesso (read_api)",
+    "keep_token": "Deixe vazio para manter o token atual.", "token_saved": "Token salvo", "no_token": "Sem token",
+    "test": "Testar", "test_ok_chat": "Conectado. Usuário do bot: {{user}}", "test_ok_gitlab": "Conectado como {{user}}"
   },
   "squads": {
-    "squads": "Squads",
-    "members": "Membros",
-    "chat_user_id": "ID do usuário no chat",
-    "chat_username": "Usuário no chat"
+    "help": "Grupos de membros mencionados nos reviews.", "new": "Nova squad", "edit": "Editar squad", "empty": "Nenhuma squad cadastrada.",
+    "count_one": "{{count}} membro", "count_many": "{{count}} membros", "count_other": "{{count}} membros"
+  },
+  "members": {
+    "help": "Pessoas mencionadas pelo bot. Elas não precisam de acesso a esta ferramenta.", "new": "Novo membro", "edit": "Editar membro", "empty": "Nenhum membro cadastrado.",
+    "chat_user_id": "ID do usuário no chat", "chat_user_id_hint": "No Slack: perfil, Mais, Copiar ID do membro.",
+    "chat_username": "Usuário no chat", "chat_username_hint": "Usado nas menções do Mattermost.",
+    "gitlab_username": "Usuário do GitLab", "gitlab_username_hint": "Sem o @."
   },
   "review": {
-    "new": "Novo review assistant",
-    "projects": "Projetos GitLab (vazio = todos)",
-    "squads": "Squads",
-    "scan_interval": "Intervalo de varredura (min)",
-    "status_emojis": "Emojis de status",
-    "features_title": "Ações",
-    "regenerate": "Novo token",
-    "scan_now": "Varrer agora",
-    "scan_result": "{{count}} novas threads encontradas",
-    "webhook_title": "Webhook do GitLab.",
-    "webhook_help": "No GitLab, vá em Settings → Webhooks, cole a URL e o secret token e marque os eventos Merge request, Comments e Pipeline. O token aparece só uma vez.",
-    "state": {
-      "awaiting_review": "Aguardando review",
-      "in_review": "Em revisão",
-      "resolved": "Resolvida / aprovada",
-      "merged": "Mergeada",
-      "closed": "Fechada"
-    },
+    "help": "Acompanhe os merge requests do GitLab publicados em um canal.", "new": "Novo assistente de review", "edit": "Editar assistente de review", "empty": "Nenhum assistente de review cadastrado.",
+    "gitlab_connection": "Conexão GitLab", "projects": "Projetos GitLab", "projects_hint": "Separe por vírgulas. Vazio vale para todos.", "any_project": "Todos os projetos",
+    "squads_hint": "A squad de quem abriu a thread é mencionada nela.", "scan_interval": "Intervalo de varredura (minutos)", "scan_lookback": "Olhar para trás (horas)",
+    "every_one": "A cada minuto", "every_many": "A cada {{count}} minutos", "every_other": "A cada {{count}} minutos",
+    "status_emojis": "Emojis de status", "emojis_hint": "Nomes dos emojis, sem os dois-pontos.", "features_title": "Ações",
+    "regenerate": "Novo token", "regenerate_title": "Gerar novo token de webhook para {{name}}?", "regenerate_help": "O token atual para de funcionar na hora. Depois, atualize no GitLab.",
+    "scan_now": "Varrer agora", "scan_result_one": "{{count}} nova thread encontrada", "scan_result_many": "{{count}} novas threads encontradas", "scan_result_other": "{{count}} novas threads encontradas",
+    "threads": "Threads", "threads_title": "Threads de {{name}}", "threads_empty": "Nenhum merge request encontrado ainda.", "updated": "Atualizada: {{date}}", "open_mr": "Abrir MR",
+    "webhook_title": "Webhook do GitLab",
+    "webhook_help": "No GitLab, vá em Settings → Webhooks, cole a URL e o secret token e marque os eventos Merge request, Comments e Pipeline.",
+    "webhook_once": "Copie agora: o token aparece só uma vez.",
+    "state": { "awaiting_review": "Aguardando review", "in_review": "Em revisão", "resolved": "Resolvida / aprovada", "merged": "Mergeada", "closed": "Fechada" },
     "features": {
-      "mark_status": "Marcar status da thread com emojis",
-      "mention_squad": "Mencionar a squad do autor",
-      "pipeline_messages": "Publicar status do pipeline",
-      "merge_messages": "Publicar mensagem de merge",
+      "mark_status": "Marcar status da thread com emojis", "mention_squad": "Mencionar a squad do autor",
+      "pipeline_messages": "Publicar status do pipeline", "merge_messages": "Publicar mensagem de merge",
       "mark_resolved": "Marcar como resolvida quando aprovada ou discussões resolvidas"
-    },
-    "threads": "Threads",
-    "no_threads": "Nenhuma thread encontrada ainda. Rode uma varredura.",
-    "status": "Status",
-    "updated": "Atualizado"
+    }
   },
   "daily": {
-    "new": "Novo daily assistant",
-    "timezone": "Fuso horário",
-    "schedule": "Horários",
-    "participants": "Participantes",
-    "rotation": "Revezamento do facilitador",
-    "rotation_none": "Sem revezamento",
-    "rotation_daily": "Por dia",
-    "rotation_weekly": "Por semana",
-    "lead_time": "Avisar antes (min)",
-    "meeting_url": "Link da reunião",
-    "delivery": "Envio",
-    "delivery_bot": "Bot",
-    "delivery_webhook": "Incoming webhook",
-    "webhook_url": "URL do webhook",
-    "facilitator": "Facilitador",
-    "send_test": "Enviar teste",
+    "help": "Avise a squad antes de cada daily e reveze o facilitador.", "new": "Novo assistente de daily", "edit": "Editar assistente de daily", "empty": "Nenhum assistente de daily cadastrado.",
+    "timezone": "Fuso horário", "schedule": "Horários", "no_schedule": "Sem horários", "time_of": "Horário de {{day}}",
+    "participants": "Participantes", "participants_hint": "O facilitador segue a ordem da lista. Quem está ausente é pulado.",
+    "order": "Ordem do revezamento", "absent": "Ausente", "move_up": "Subir {{name}}", "move_down": "Descer {{name}}",
+    "rotation": "Revezamento do facilitador", "rotation_none": "Sem revezamento", "rotation_daily": "Por dia", "rotation_weekly": "Por semana",
+    "lead_time": "Avisar antes (minutos)", "meeting_url": "Link da reunião", "delivery": "Envio", "delivery_by": "Enviar com",
+    "delivery_bot": "Bot", "delivery_webhook": "Incoming webhook", "webhook_url": "URL do webhook", "keep_webhook": "Deixe vazio para manter a URL atual.",
     "webhook_platform": "Plataforma do webhook",
-    "absent": "Ausente (pula no revezamento)",
-    "order_help": "Ordem do revezamento: o facilitador segue esta lista.",
-    "test_sent": "Teste enviado: {{text}}"
+    "template": "Mensagem personalizada (opcional)", "template_hint": "Disponíveis: {minutes} {time} {facilitator} {meeting_url}",
+    "facilitator": "Facilitador", "send_test": "Enviar teste", "test_title": "Enviar um teste de {{name}}?",
+    "test_help": "A mensagem é publicada agora no canal configurado e pode mencionar o primeiro participante. O revezamento não muda.", "test_sent": "Teste enviado"
   },
-  "weekday": {
-    "0": "Seg",
-    "1": "Ter",
-    "2": "Qua",
-    "3": "Qui",
-    "4": "Sex",
-    "5": "Sáb",
-    "6": "Dom"
-  }
+  "weekday": { "0": "Seg", "1": "Ter", "2": "Qua", "3": "Qui", "4": "Sex", "5": "Sáb", "6": "Dom" }
 }

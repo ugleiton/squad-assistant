@@ -1,5 +1,6 @@
 """Row <-> domain entity mapping."""
 
+from ...domain import accounts as acc
 from ...domain import entities as d
 from . import models as m
 
@@ -24,3 +25,11 @@ def review_thread(row: m.ReviewThread) -> d.ReviewThread:
 
 def daily_assistant(row: m.DailyAssistant) -> d.DailyAssistant:
     return d.DailyAssistant(**row.model_dump(exclude={"webhook_url", "squad_id"}))
+
+
+def user(row: m.UserAccount) -> acc.User:
+    return acc.User(**row.model_dump())
+
+
+def user_session(row: m.UserSession) -> acc.UserSession:
+    return acc.UserSession(**row.model_dump())

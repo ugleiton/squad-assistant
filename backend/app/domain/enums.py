@@ -6,6 +6,11 @@ class ChatProviderType(str, Enum):
     mattermost = "mattermost"
 
 
+class UserRole(str, Enum):
+    admin = "admin"  # everything, including users and connections
+    editor = "editor"  # assistants, squads and members
+
+
 class ReviewState(str, Enum):
     awaiting_review = "awaiting_review"
     in_review = "in_review"

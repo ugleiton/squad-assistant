@@ -1,8 +1,53 @@
-from datetime import time
+from datetime import datetime, time
+from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
-from ...domain.enums import ChatProviderType, DeliveryMode, RotationMode
+from ...domain.enums import ChatProviderType, DeliveryMode, RotationMode, UserRole
+
+DisplayName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+# Length limit only bounds the hashing work; the password policy lives in the domain.
+Password = Annotated[str, StringConstraints(max_length=1024)]
+
+
+class LoginIn(BaseModel):
+    username: str = Field(max_length=100)
+    password: Password
+
+
+class PasswordChangeIn(BaseModel):
+    current_password: Password
+    new_password: Password
+
+
+class PasswordResetIn(BaseModel):
+    password: Password
+
+
+class UserCreateIn(BaseModel):
+    name: DisplayName
+    username: str
+    password: Password
+    role: UserRole = UserRole.editor
+
+
+class UserUpdateIn(BaseModel):
+    name: DisplayName
+    username: str
+    role: UserRole
+    active: bool
+
+
+class UserOut(BaseModel):
+    model_config = {"from_attributes": True}
+
+    id: int
+    name: str
+    username: str
+    role: UserRole
+    active: bool
+    must_change_password: bool
+    last_login_at: datetime | None
 
 
 class ChatConnectionIn(BaseModel):

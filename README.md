@@ -10,8 +10,8 @@ Open source, self-hosted assistant for squads on **Slack** and **Mattermost**.
 - **Daily assistants** remind the squad before each stand-up, per weekday schedule, with an
   optional facilitator rotation by day or by week. They post with the bot or an incoming webhook.
 
-You can create as many assistants as you need, each with its own settings. The admin UI and the
-bot messages are multilingual (English and Brazilian Portuguese to start).
+You can create as many assistants as you need, each with its own settings. The admin UI, with a
+Slack-like look, requires sign in and has user management with two roles. The UI and the bot messages are multilingual (English and Brazilian Portuguese to start).
 
 > Status: early development (v0.1). Feedback and contributions are welcome.
 
@@ -23,10 +23,43 @@ docker compose up -d        # SQLite, data in the "data" volume
 open http://localhost:8000
 ```
 
+Sign in with `SQUAD_ADMIN_USER` and `SQUAD_ADMIN_PASSWORD`; the first sign in asks for a new password.
+
 Or use the published image: `docker run -p 8000:8000 --env-file .env -v squad-data:/data <dockerhub-user>/squad-assistant:latest`.
 
 To use PostgreSQL, set `SQUAD_DATABASE_URL=postgresql+psycopg://...` and run
 `docker compose --profile postgres up -d`.
+
+## Users and access
+
+Every page and API route requires sign in, including `/docs`. The exceptions are the sign in itself,
+the health check (`/healthz`) and the GitLab webhook, which has its own secret token.
+
+| Role | Assistants, squads, members | Connections | Users |
+|---|---|---|---|
+| Administrator | Manages | Manages | Manages |
+| Editor | Manages | Uses in assistants | No access |
+
+- **First administrator**: created at startup from `SQUAD_ADMIN_USER` and `SQUAD_ADMIN_PASSWORD` only
+  while there are no users. Changing the variables later has no effect. Without a password, a
+  random one is generated and written to the log (`docker compose logs app`).
+- **Other users**: an administrator creates them in **Users** with a temporary password, which the person
+  replaces at the first sign in. Disabling a user or resetting their password ends their sessions.
+- **Lost password**: another administrator resets it in **Users**. If nobody can sign in, run on the server:
+
+  ```bash
+  docker compose exec app python -m app.interfaces.cli reset-password admin
+  ```
+
+- **HTTPS**: when `SQUAD_PUBLIC_URL` starts with `https://`, the session cookie is sent only over HTTPS.
+  If sign in seems to work but you return to the sign in page, check that you are using that address.
+- Sessions last `SQUAD_SESSION_HOURS` (default 168). After 5 attempts in 5 minutes, sign in is blocked
+  for a while for that user and address.
+
+**Upgrading from a version with HTTP Basic**: the first start creates the administrator from the same
+variables. Scripts that used Basic must sign in at `POST /api/auth/login` and keep the cookie.
+
+Users sign in to this tool. **Members** are the people the bot mentions, and do not need an account.
 
 ## How it works
 
@@ -115,9 +148,12 @@ them to Docker Hub: every push to `main` publishes `:main`, and a tag like `v0.1
 - [x] Daily reminders with rotation
 - [x] Alembic migrations (applied on startup, checked on PostgreSQL in CI)
 - [x] Connection tests, tracked threads view, absent participants and rotation order
+- [x] Sign in, user management with roles, and Slack-like UI
 - [ ] Skip days off and holidays in the daily rotation
 - [ ] Slack/Mattermost slash commands (e.g. `/daily skip`)
 - [ ] Helm chart
+
+Detailed improvement plans are in [docs/plans](docs/plans/README.md).
 
 ## License
 

@@ -1,195 +1,199 @@
-import { FormEvent, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { api, ChatConnection, DailyAssistant, Member } from "../api";
-import { Notice, Status } from "../Notice";
+import { api, ChatConnection, DailyAssistant, Member, Meta } from "../api";
+import { AddButton, Avatar, Badge, Check, Field, FormModal, Group, List, Page, Row, useErrorText, useToast } from "../ui";
 import { useList } from "../useList";
 import { useMeta } from "../useMeta";
 
 type Form = Omit<DailyAssistant, "id"> & { id?: number };
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
+const DEFAULT_TIME = "09:30";
 const browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const TIMEZONES = [...new Set(["UTC", browserTz, ...Intl.supportedValuesOf("timeZone")])];
 
-const empty = (): Form => ({
-  name: "", enabled: true, language: "en", timezone: browserTz, delivery: "bot",
+const empty = (meta: Meta): Form => ({
+  name: "", enabled: true, language: meta.default_language, timezone: browserTz, delivery: "bot",
   chat_connection_id: null, channel_id: "", webhook_url: "", webhook_platform: "slack", lead_time_minutes: 10,
-  rotation_mode: "daily", meeting_url: "", schedules: [], participants: [],
+  rotation_mode: "daily", meeting_url: "", message_template: "", participants: [],
+  schedules: [0, 1, 2, 3, 4].map((weekday) => ({ weekday, time: DEFAULT_TIME })),
 });
 
 export default function DailyAssistants() {
   const { t } = useTranslation();
+  const toast = useToast();
+  const errorText = useErrorText();
+  const meta = useMeta();
   const list = useList<DailyAssistant>("/daily-assistants");
   const chats = useList<ChatConnection>("/chat-connections");
   const members = useList<Member>("/members");
-  const [form, setForm] = useState<Form>(empty());
-  const [error, setError] = useState<string | null>(null);
-  const [status, setStatus] = useState<Status>(null);
-  const meta = useMeta();
+  const [form, setForm] = useState<Form | null>(null);
+  const [testing, setTesting] = useState<DailyAssistant | null>(null);
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    setError(null);
+  const save = async (f: Form) => {
     const body = {
-      ...form,
-      webhook_url: form.webhook_url || null,
-      participants: form.participants.map((p, i) => ({ ...p, order: i })),
+      ...f, webhook_url: f.webhook_url || null, channel_id: f.channel_id || null,
+      meeting_url: f.meeting_url || null, message_template: f.message_template || null,
+      participants: f.participants.map((p, order) => ({ ...p, order })),
     };
-    try {
-      if (form.id) await api.put(`/daily-assistants/${form.id}`, body);
-      else await api.post("/daily-assistants", body);
-      setForm(empty());
-      list.reload();
-    } catch (err) { setError(String(err)); }
-  };
-
-  const scheduleFor = (d: number) => form.schedules.find((s) => s.weekday === d);
-  const setSchedule = (d: number, time: string | null) => setForm((f) => ({
-    ...f, schedules: [...f.schedules.filter((s) => s.weekday !== d), ...(time ? [{ weekday: d, time }] : [])],
-  }));
-  const isParticipant = (id: number) => form.participants.some((p) => p.member_id === id);
-  const toggleParticipant = (id: number) => setForm((f) => ({
-    ...f,
-    participants: isParticipant(id)
-      ? f.participants.filter((p) => p.member_id !== id)
-      : [...f.participants, { member_id: id, order: f.participants.length, active: true }],
-  }));
-  const nameOf = (id?: number | null) => members.items.find((m) => m.id === id)?.name ?? "—";
-  const move = (idx: number, delta: number) => setForm((f) => {
-    const ps = [...f.participants];
-    const j = idx + delta;
-    if (j < 0 || j >= ps.length) return f;
-    [ps[idx], ps[j]] = [ps[j], ps[idx]];
-    return { ...f, participants: ps };
-  });
-  const setActive = (idx: number, active: boolean) => setForm((f) => ({
-    ...f, participants: f.participants.map((p, i) => (i === idx ? { ...p, active } : p)),
-  }));
-  const sendTest = async (id: number) => {
-    try {
-      const r = await api.post<{ text: string }>(`/daily-assistants/${id}/send-test`);
-      setStatus({ kind: "ok", text: t("daily.test_sent", { text: r.text }) });
-    } catch (e) { setStatus({ kind: "error", text: String(e) }); }
-  };
-  const toggleEnabled = async (a: DailyAssistant) => {
-    await api.put(`/daily-assistants/${a.id}`, { ...a, enabled: !a.enabled, webhook_url: null });
+    if (f.id) await api.put(`/daily-assistants/${f.id}`, body);
+    else await api.post("/daily-assistants", body);
+    toast({ text: t("common.saved") });
     list.reload();
+  };
+  const nameOf = (id: number) => members.items.find((m) => m.id === id)?.name ?? "—";
+
+  const scheduleFields = (f: Form) => WEEKDAYS.map((d) => {
+    const current = f.schedules.find((s) => s.weekday === d);
+    const set = (time: string | null) => setForm({
+      ...f, schedules: [...f.schedules.filter((s) => s.weekday !== d), ...(time === null ? [] : [{ weekday: d, time }])],
+    });
+    return (
+      <div key={d} className="day">
+        <Check checked={!!current} onChange={(on) => set(on ? DEFAULT_TIME : null)}>{t(`weekday.${d}`)}</Check>
+        <input type="time" required={!!current} aria-label={t("daily.time_of", { day: t(`weekday.${d}`) })} disabled={!current}
+          value={current?.time.slice(0, 5) ?? ""} onChange={(e) => set(e.target.value)} />
+      </div>
+    );
+  });
+  const participantFields = (f: Form) => {
+    const set = (participants: Form["participants"]) => setForm({ ...f, participants });
+    const move = (from: number, to: number) => {
+      const next = [...f.participants];
+      next.splice(to, 0, ...next.splice(from, 1));
+      set(next);
+    };
+    return (
+      <>
+        <div className="checks">
+          {members.items.map((m) => (
+            <Check key={m.id} checked={f.participants.some((p) => p.member_id === m.id)}
+              onChange={(on) => set(on
+                ? [...f.participants, { member_id: m.id, order: f.participants.length, active: true }]
+                : f.participants.filter((p) => p.member_id !== m.id))}>
+              {m.name}
+            </Check>
+          ))}
+        </div>
+        {f.participants.length > 0 && (
+          <ol className="rotation" aria-label={t("daily.order")}>
+            {f.participants.map((p, i) => {
+              const name = nameOf(p.member_id);
+              return (
+                <li key={p.member_id}>
+                  <span className={p.active ? "" : "muted"}>{i + 1}. {name}</span>
+                  <Check checked={!p.active} onChange={(absent) => set(f.participants.map((x) => (x === p ? { ...x, active: !absent } : x)))}>{t("daily.absent")}</Check>
+                  <button type="button" className="icon-btn" aria-label={t("daily.move_up", { name })} disabled={i === 0} onClick={() => move(i, i - 1)}>↑</button>
+                  <button type="button" className="icon-btn" aria-label={t("daily.move_down", { name })} disabled={i === f.participants.length - 1} onClick={() => move(i, i + 1)}>↓</button>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+      </>
+    );
+  };
+  const toggle = async (a: DailyAssistant) => {
+    try {
+      await api.put(`/daily-assistants/${a.id}`, { ...a, enabled: !a.enabled, webhook_url: null });
+      list.reload();
+    } catch (e) { toast({ text: errorText(e), error: true }); }
   };
 
   return (
-    <>
-      <Notice status={status} onClose={() => setStatus(null)} />
-      <section className="card">
-        <h2>{t("nav.daily")}</h2>
-        <table>
-          <tbody>
-            {list.items.map((a) => (
-              <tr key={a.id} className={a.enabled ? "" : "muted"}>
-                <td><b>{a.name}</b> {a.enabled ? "" : `(${t("common.disabled")})`}</td>
-                <td>{a.schedules.map((s) => `${t(`weekday.${s.weekday}`)} ${s.time.slice(0, 5)}`).join(", ")}</td>
-                <td>{t("daily.facilitator")}: {nameOf(a.current_facilitator_id)}</td>
-                <td>
-                  <button className="link" onClick={() => setForm({ ...a, webhook_url: "" })}>{t("common.edit")}</button>
-                  <button className="link" onClick={() => sendTest(a.id)}>{t("daily.send_test")}</button>
-                  <button className="link" onClick={() => toggleEnabled(a)}>{a.enabled ? t("common.disable") : t("common.enable")}</button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
-      <form className="card" onSubmit={save}>
-        <h2>{form.id ? t("common.edit") : t("daily.new")}</h2>
-        <div className="row">
-          <label>{t("common.name")}<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
-          <label>{t("daily.timezone")}<input required value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} /></label>
-          <label>{t("common.bot_language")}
-            <select value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}>
-              {(meta?.languages ?? ["en"]).map((l) => <option key={l}>{l}</option>)}
-            </select>
-          </label>
-          <label className="inline"><input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} /> {t("common.enabled")}</label>
-        </div>
-        <h3>{t("daily.schedule")}</h3>
-        <div className="row">
-          {WEEKDAYS.map((d) => (
-            <label key={d}>
-              <span><input type="checkbox" checked={!!scheduleFor(d)} onChange={(e) => setSchedule(d, e.target.checked ? "09:30" : null)} /> {t(`weekday.${d}`)}</span>
-              <input type="time" disabled={!scheduleFor(d)} value={scheduleFor(d)?.time.slice(0, 5) ?? ""} onChange={(e) => setSchedule(d, e.target.value)} />
-            </label>
-          ))}
-        </div>
-        <h3>{t("daily.participants")}</h3>
-        <div className="row">
-          {members.items.map((m) => (
-            <label key={m.id} className="inline"><input type="checkbox" checked={isParticipant(m.id)} onChange={() => toggleParticipant(m.id)} /> {m.name}</label>
-          ))}
-        </div>
-        {form.participants.length > 0 && (
-          <>
-            <p><small>{t("daily.order_help")}</small></p>
-            <table>
-              <tbody>
-                {form.participants.map((p, i) => (
-                  <tr key={p.member_id} className={p.active ? "" : "muted"}>
-                    <td>{i + 1}. {nameOf(p.member_id)}</td>
-                    <td>
-                      <button type="button" className="link" onClick={() => move(i, -1)} disabled={i === 0}>↑</button>
-                      <button type="button" className="link" onClick={() => move(i, 1)} disabled={i === form.participants.length - 1}>↓</button>
-                    </td>
-                    <td>
-                      <label className="inline">
-                        <input type="checkbox" checked={!p.active} onChange={(e) => setActive(i, !e.target.checked)} /> {t("daily.absent")}
-                      </label>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </>
+    <Page title={t("nav.daily")} help={t("daily.help")}
+      action={meta && <AddButton label={t("daily.new")} onClick={() => setForm(empty(meta))} />}>
+      <List list={list} empty={t("daily.empty")}>
+        {(a) => (
+          <Row icon={<Avatar name={a.name} />} title={a.name}
+            badges={a.enabled ? <Badge tone="green">{t("common.enabled")}</Badge> : <Badge>{t("common.disabled")}</Badge>}
+            details={<>
+              <span>{a.schedules.map((s) => `${t(`weekday.${s.weekday}`)} ${s.time.slice(0, 5)}`).join(" · ") || t("daily.no_schedule")}</span>
+              <span>{a.timezone}</span>
+              {a.current_facilitator_id && <span>{t("daily.facilitator")}: {nameOf(a.current_facilitator_id)}</span>}
+            </>}
+            actions={<>
+              <button className="btn" onClick={() => setTesting(a)}>{t("daily.send_test")}</button>
+              <button className="btn" onClick={() => toggle(a)}>{t(a.enabled ? "common.disable" : "common.enable")}</button>
+              <button className="btn" onClick={() => setForm({ ...a, webhook_url: "" })}>{t("common.edit")}</button>
+            </>} />
         )}
-        <div className="row">
-          <label>{t("daily.rotation")}
-            <select value={form.rotation_mode} onChange={(e) => setForm({ ...form, rotation_mode: e.target.value as Form["rotation_mode"] })}>
-              <option value="none">{t("daily.rotation_none")}</option>
-              <option value="daily">{t("daily.rotation_daily")}</option>
-              <option value="weekly">{t("daily.rotation_weekly")}</option>
-            </select>
-          </label>
-          <label>{t("daily.lead_time")}<input type="number" min={0} value={form.lead_time_minutes} onChange={(e) => setForm({ ...form, lead_time_minutes: Number(e.target.value) })} /></label>
-          <label style={{ flex: 1 }}>{t("daily.meeting_url")}<input value={form.meeting_url ?? ""} onChange={(e) => setForm({ ...form, meeting_url: e.target.value })} /></label>
-        </div>
-        <h3>{t("daily.delivery")}</h3>
-        <div className="row">
-          <label>
-            <select value={form.delivery} onChange={(e) => setForm({ ...form, delivery: e.target.value as Form["delivery"] })}>
-              <option value="bot">{t("daily.delivery_bot")}</option>
-              <option value="webhook">{t("daily.delivery_webhook")}</option>
-            </select>
-          </label>
-          {form.delivery === "bot" ? (
-            <>
-              <label>{t("common.chat_connection")}
-                <select required value={form.chat_connection_id ?? ""} onChange={(e) => setForm({ ...form, chat_connection_id: Number(e.target.value) })}>
-                  <option value="" />{chats.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </label>
-              <label>{t("common.channel_id")}<input required value={form.channel_id ?? ""} onChange={(e) => setForm({ ...form, channel_id: e.target.value })} /></label>
-            </>
-          ) : (
-            <>
-            <label>{t("daily.webhook_platform")}
-              <select value={form.webhook_platform ?? "slack"} onChange={(e) => setForm({ ...form, webhook_platform: e.target.value as "slack" | "mattermost" })}>
-                <option value="slack">Slack</option><option value="mattermost">Mattermost</option>
+      </List>
+
+      {form && meta && (
+        <FormModal wide title={form.id ? t("daily.edit") : t("daily.new")} onClose={() => setForm(null)} onSubmit={() => save(form)}>
+          <div className="grid">
+            <Field label={t("common.name")}>
+              <input required autoFocus value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </Field>
+            <Field label={t("common.bot_language")}>
+              <select value={form.language} onChange={(e) => setForm({ ...form, language: e.target.value })}>
+                {meta.languages.map((l) => <option key={l}>{l}</option>)}
               </select>
-            </label>
-            <label style={{ flex: 1 }}>{t("daily.webhook_url")}
-              <input type="password" required={!form.has_webhook_url} placeholder={form.has_webhook_url ? "••••••" : ""} value={form.webhook_url ?? ""} onChange={(e) => setForm({ ...form, webhook_url: e.target.value })} />
-            </label>
-            </>
-          )}
-        </div>
-        {error && <p className="error">{error}</p>}
-        <p><button className="primary">{t("common.save")}</button></p>
-      </form>
-    </>
+            </Field>
+            <Field label={t("daily.timezone")}>
+              <input required list="timezones" value={form.timezone} onChange={(e) => setForm({ ...form, timezone: e.target.value })} />
+            </Field>
+            <Field label={t("daily.lead_time")}>
+              <input required type="number" min={0} value={form.lead_time_minutes} onChange={(e) => setForm({ ...form, lead_time_minutes: Number(e.target.value) })} />
+            </Field>
+          </div>
+          <datalist id="timezones">{TIMEZONES.map((z) => <option key={z} value={z} />)}</datalist>
+          <Group title={t("daily.schedule")}><div className="days">{scheduleFields(form)}</div></Group>
+          <Group title={t("daily.participants")} hint={members.items.length ? t("daily.participants_hint") : t("members.empty")}>
+            {participantFields(form)}
+            <Field label={t("daily.rotation")}>
+              <select value={form.rotation_mode} onChange={(e) => setForm({ ...form, rotation_mode: e.target.value as Form["rotation_mode"] })}>
+                {(["none", "daily", "weekly"] as const).map((r) => <option key={r} value={r}>{t(`daily.rotation_${r}`)}</option>)}
+              </select>
+            </Field>
+          </Group>
+          <Group title={t("daily.delivery")}>
+            <div className="grid">
+              <Field label={t("daily.delivery_by")}>
+                <select value={form.delivery} onChange={(e) => setForm({ ...form, delivery: e.target.value as Form["delivery"] })}>
+                  <option value="bot">{t("daily.delivery_bot")}</option>
+                  <option value="webhook">{t("daily.delivery_webhook")}</option>
+                </select>
+              </Field>
+              {form.delivery === "bot" ? <>
+                <Field label={t("common.chat_connection")} hint={chats.items.length ? undefined : t("common.no_connection")}>
+                  <select required value={form.chat_connection_id ?? ""} onChange={(e) => setForm({ ...form, chat_connection_id: Number(e.target.value) || null })}>
+                    <option value="" />{chats.items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                  </select>
+                </Field>
+                <Field label={t("common.channel_id")} hint={t("common.channel_hint")}>
+                  <input required value={form.channel_id ?? ""} onChange={(e) => setForm({ ...form, channel_id: e.target.value })} />
+                </Field>
+              </> : <>
+                <Field label={t("daily.webhook_platform")}>
+                  <select value={form.webhook_platform ?? "slack"} onChange={(e) => setForm({ ...form, webhook_platform: e.target.value as Form["webhook_platform"] })}>
+                    <option value="slack">Slack</option><option value="mattermost">Mattermost</option>
+                  </select>
+                </Field>
+                <Field label={t("daily.webhook_url")} hint={form.has_webhook_url ? t("daily.keep_webhook") : undefined}>
+                  <input type="password" autoComplete="off" required={!form.has_webhook_url} value={form.webhook_url ?? ""} onChange={(e) => setForm({ ...form, webhook_url: e.target.value })} />
+                </Field>
+              </>}
+              <Field label={t("daily.meeting_url")}>
+                <input type="url" value={form.meeting_url ?? ""} onChange={(e) => setForm({ ...form, meeting_url: e.target.value })} />
+              </Field>
+            </div>
+            <Field label={t("daily.template")} hint={t("daily.template_hint")}>
+              <textarea rows={3} value={form.message_template ?? ""} onChange={(e) => setForm({ ...form, message_template: e.target.value })} />
+            </Field>
+          </Group>
+          <Check checked={form.enabled} onChange={(enabled) => setForm({ ...form, enabled })}>{t("common.assistant_enabled")}</Check>
+        </FormModal>
+      )}
+      {testing && (
+        <FormModal title={t("daily.test_title", { name: testing.name })} submit={t("daily.send_test")} onClose={() => setTesting(null)}
+          onSubmit={async () => {
+            await api.post(`/daily-assistants/${testing.id}/send-test`);
+            toast({ text: t("daily.test_sent") });
+          }}>
+          <p>{t("daily.test_help")}</p>
+        </FormModal>
+      )}
+    </Page>
   );
 }
